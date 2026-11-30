@@ -196,7 +196,9 @@ export function SheetsSync({
                 ) : null}
               </fieldset>
 
-              {justSynced && lastSync ? <SyncDetails sync={lastSync} /> : null}
+              {lastSync ? (
+                <SyncDetails sync={lastSync} justNow={justSynced} />
+              ) : null}
             </div>
           ) : null}
 
@@ -243,9 +245,23 @@ function SyncStatusLine({ sync }: { sync: SyncStatus }) {
   );
 }
 
-function SyncDetails({ sync }: { sync: SyncStatus }) {
+function SyncDetails({
+  sync,
+  justNow,
+}: {
+  sync: SyncStatus;
+  justNow: boolean;
+}) {
   return (
     <div className="rounded-md border border-rule-strong/60 bg-card/50 p-3 text-sm space-y-2">
+      <div className="font-mono-num text-[0.65rem] uppercase tracking-[0.18em] text-foreground/55">
+        {justNow
+          ? "just now"
+          : `last sync · ${new Date(sync.syncedAt).toLocaleString(undefined, {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}`}
+      </div>
       <div>
         <span className="font-display text-lg tabular-nums">{sync.written}</span>{" "}
         <span className="text-foreground/65">
@@ -273,8 +289,8 @@ function SyncDetails({ sync }: { sync: SyncStatus }) {
             skipped
           </div>
           <ul className="mt-1 list-disc pl-5 text-foreground/80">
-            {sync.skipped.map((s) => (
-              <li key={s.studentName}>
+            {sync.skipped.map((s, i) => (
+              <li key={`${s.studentName}-${i}`}>
                 {s.studentName}{" "}
                 <span className="text-foreground/55">— {s.reason}</span>
               </li>

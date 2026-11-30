@@ -138,12 +138,28 @@ export function planSync(
     byKey.set(key, list);
   }
 
+  // Two run students with the same (normalised) name cannot be told apart in
+  // the tab, so neither is written.
+  const runNameCount = new Map<string, number>();
+  for (const row of rows) {
+    const k = nameKey(row.studentName);
+    runNameCount.set(k, (runNameCount.get(k) ?? 0) + 1);
+  }
+
   const cells: CellWrite[] = [];
   const unmatched: string[] = [];
   const skipped: SyncSkip[] = [];
   const claimed = new Map<number, string>(); // sheet row -> student
 
   for (const row of rows) {
+    const key = nameKey(row.studentName);
+    if ((runNameCount.get(key) ?? 0) > 1) {
+      skipped.push({
+        studentName: row.studentName,
+        reason: "two students in this run share this name",
+      });
+      continue;
+    }
     const text = toPlainText(finalFeedback(row));
     if (!text) {
       skipped.push({
@@ -157,7 +173,7 @@ export function planSync(
       });
       continue;
     }
-    const matches = byKey.get(nameKey(row.studentName)) ?? [];
+    const matches = byKey.get(key) ?? [];
     if (matches.length === 0) {
       unmatched.push(row.studentName);
       continue;
@@ -230,7 +246,7 @@ export function guessTab<T extends { title: string }>(
     tabs.find((t) => nameKey(t.title) === a) ??
     tabs.find((t) => {
       const k = nameKey(t.title);
-      return k.includes(a) || a.includes(k);
+      return k.length > 0 && (k.includes(a) || a.includes(k));
     }) ??
     null
   );
