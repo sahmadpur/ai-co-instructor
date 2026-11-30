@@ -10,6 +10,9 @@ const SCOPES = [
   "https://www.googleapis.com/auth/classroom.rosters.readonly",
   "https://www.googleapis.com/auth/classroom.profile.emails",
   "https://www.googleapis.com/auth/drive.readonly",
+  // Read/write on Sheets so run comments can be pushed into the teacher's own
+  // grading spreadsheet. Classroom itself stays read-only.
+  "https://www.googleapis.com/auth/spreadsheets",
 ].join(" ");
 
 declare module "next-auth" {

@@ -35,6 +35,15 @@ Running locally requires Google OAuth + an LLM API key in `.env.local` (see `.en
    the request (single row is fast) and supports per-row `additionalInstructions` + model override.
 4. **Confirm + export** (`app/api/export/[runId]/[format]`) — PDF export reuses the HTML export with
    `?print=1` and triggers the browser print dialog.
+5. **Sync to Sheets** (`POST /api/runs/[runId]/sheets`) — optional. A course is linked to one Google
+   Sheets file (`course_sheets`, set via `PUT /api/courses/[courseId]/sheet` from the group page). The
+   run page's "sync to sheets" dialog lists the file's tabs; the chosen tab is remembered per assignment
+   (`assignment_sheet_tabs`, by numeric sheetId). `lib/sheets-sync.ts` finds the tab's `Student` and
+   `Comment` columns by header text, matches rows by normalised student name (`nameKey`: lowercase,
+   Azerbaijani letters folded, token order ignored), and overwrites the Comment cell with
+   `editedFeedback ?? aiFeedback` passed through `toPlainText`, using RAW input. Unmatched / empty /
+   ambiguous rows are reported in `sheet_syncs`, never appended or blanked. `lib/google/sheets.ts` is
+   the REST v4 helper; `SheetsError.kind` maps 401/403/404 to teacher-facing messages.
 
 ### Multi-provider LLM abstraction
 The app supports both Anthropic and OpenAI models, selected per run/row.
@@ -64,27 +73,34 @@ at 60k chars. Unsupported types produce a "skipped" note instead of failing the 
 
 ### The feedback prompt
 `lib/anthropic/prompts.ts` (`buildFeedbackPrompt`) is the single iteration point for tone/structure. It
-is domain-specific: Business/Data Analysis grading, output **in Azerbaijani** with two fixed headings,
-deliberately critical (no praise), 150–250 words, formal "siz" form. Small wording changes here have
-large effects — change it deliberately.
+is domain-specific: Business/Data Analysis grading, output **in Azerbaijani** with two fixed headings
+(plain lines, no markdown — the text lands in spreadsheet cells; `lib/exports/html.ts` bolds the
+headings by content), numbered issues, deliberately critical (no praise), 150–250 words, formal "siz"
+form. Small wording changes here have large effects — change it deliberately.
 
 ### Auth & data ownership
 - Auth.js v5 (`lib/auth.ts`), Google provider, **JWT session strategy**. Requests Classroom + Drive
-  readonly scopes; manually refreshes the Google access token in the `jwt` callback and exposes it as
+  readonly scopes plus the read/write `spreadsheets` scope (Classroom itself is never written to; a
+  session from before the scope was added gets a "sign out and back in" message from Sheets routes).
+  Manually refreshes the Google access token in the `jwt` callback and exposes it as
   `session.accessToken`. On refresh failure it sets `session.error = "RefreshTokenError"`.
 - **`proxy.ts` is the route middleware** (Next.js 16 renames `middleware` → `proxy`). It gates every
   non-public path behind a login redirect.
 - **Ownership is resolved by email, not just user id.** JWT `sub` can drift across sign-ins, so a Google
   account may own records under several `users.id` values. `getOwnerUserIds(session)` (`lib/owner.ts`)
   returns all ids sharing the session email; auth checks use `inArray(runs.userId, ownerIds)`. Run
-  creation reuses the first existing user record for the email. Preserve this pattern in any new
-  ownership check — never gate on `session.user.id` alone.
+  creation reuses the first existing user record for the email (`ensureOwnerUserId` does the same for
+  rows created outside a run, e.g. a sheet link). Preserve this pattern in any new ownership check —
+  never gate on `session.user.id` alone.
 
 ### Database
 Drizzle ORM over **libSQL** (`@libsql/client`, `drizzle-orm/libsql`). One client serves both local
 SQLite (`file:./local.db`) and hosted Turso (`libsql://…`); `drizzle.config.ts` uses the `turso`
-dialect. Tables (`lib/db/schema.ts`): `users`, `runs`, `feedback`, `apiLogs`. Timestamps are
-`integer` epoch columns (`mode: "timestamp"`).
+dialect. Tables (`lib/db/schema.ts`): `users`, `runs`, `feedback`, `apiLogs`, `courseSheets`,
+`assignmentSheetTabs`, `sheetSyncs`. Timestamps are `integer` epoch columns (`mode: "timestamp"`).
+Migrations are not run by the build: after a schema change, run `npm run db:migrate` against production
+(Turso) too. Feature tables are read with `.catch(() => null)` in pages so an unmigrated DB only hides
+that feature.
 
 ## Conventions & gotchas
 

@@ -9,11 +9,21 @@ function esc(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
+// The two fixed headings from lib/anthropic/prompts.ts. Feedback is plain
+// text now (it also lands in spreadsheet cells), so headings are recognised
+// by content rather than by markdown markers.
+const HEADINGS = new Set(["Nə dəyişməlidir", "Üzərində düşünmək üçün bir sual"]);
+
 function renderFeedback(text: string): string {
-  // Convert **bold** to <strong>; preserve newlines.
-  const escaped = esc(text);
-  const bolded = escaped.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-  return bolded.replace(/\n/g, "<br>");
+  // Bold the fixed headings and any legacy **bold**; preserve newlines.
+  return text
+    .split("\n")
+    .map((line) => {
+      const t = line.trim();
+      if (HEADINGS.has(t)) return `<strong>${esc(t)}</strong>`;
+      return esc(line).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    })
+    .join("<br>");
 }
 
 export function exportHtml(data: ExportData, opts: { print?: boolean } = {}): string {

@@ -6,6 +6,9 @@ import {
   type CourseWork,
 } from "@/lib/google/classroom";
 import { AssignmentList } from "@/components/assignment-list";
+import { CourseSheetLinkCard } from "@/components/course-sheet-link";
+import { getOwnerUserIds } from "@/lib/owner";
+import { findCourseSheet, toLink } from "@/lib/sheets-link";
 
 export const dynamic = "force-dynamic";
 
@@ -30,10 +33,14 @@ export default async function CoursePage({
     );
   }
 
-  const [course, assignmentsRaw] = await Promise.all([
+  const ownerIds = await getOwnerUserIds(session);
+  const [course, assignmentsRaw, sheetRow] = await Promise.all([
     getCourse(session.accessToken, courseId),
     listCourseWork(session.accessToken, courseId),
+    // Own table: an unmigrated DB only hides the card, not the page.
+    findCourseSheet(courseId, ownerIds).catch(() => null),
   ]);
+  const sheetLink = sheetRow ? toLink(sheetRow) : null;
 
   const assignments = [...assignmentsRaw].sort(
     (a, b) => dueTimestamp(a) - dueTimestamp(b),
@@ -73,6 +80,8 @@ export default async function CoursePage({
           <Stat label="dated" value={withDueDate} />
         </dl>
       </header>
+
+      <CourseSheetLinkCard courseId={courseId} initialLink={sheetLink} />
 
       <section className="space-y-6">
         <div className="flex items-end justify-between gap-6 border-b border-rule pb-3">

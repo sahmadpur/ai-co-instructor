@@ -13,6 +13,8 @@ import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { FeedbackRow, type FeedbackRowData } from "@/components/feedback-row";
 import { ExportMenu } from "@/components/export-menu";
+import { SheetsSync } from "@/components/sheets-sync";
+import type { SyncStatus } from "@/lib/sheets-link";
 import { isFinalProjectRun } from "@/lib/final-project";
 
 export type RunStatus = "draft" | "generating" | "review" | "confirmed";
@@ -22,6 +24,7 @@ export interface RunPayload {
   status: RunStatus;
   createdAt: string;
   confirmedAt: string | null;
+  courseId: string;
   courseName: string;
   assignmentTitle: string;
 }
@@ -41,10 +44,12 @@ export function FeedbackTable({
   initialRun,
   initialFeedback,
   initialTotalCostUsd,
+  initialSheetSync = null,
 }: {
   initialRun: RunPayload;
   initialFeedback: FeedbackRowData[];
   initialTotalCostUsd: number;
+  initialSheetSync?: SyncStatus | null;
 }) {
   const [run, setRun] = useState<RunPayload>(initialRun);
   const [rows, setRows] = useState<FeedbackRowData[]>(initialFeedback);
@@ -271,7 +276,12 @@ export function FeedbackTable({
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <SheetsSync
+            runId={run.id}
+            courseId={run.courseId}
+            initialSync={initialSheetSync}
+          />
           <ExportMenu runId={run.id} />
           {!locked ? (
             <Button
