@@ -22,6 +22,7 @@ export const runs = sqliteTable("runs", {
   status: text("status", {
     enum: ["draft", "generating", "review", "confirmed"],
   }).notNull(),
+  // Legacy default: every insert sets `model` explicitly (see DEFAULT_MODEL).
   model: text("model").notNull().default("claude-sonnet-4-6"),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   confirmedAt: integer("confirmed_at", { mode: "timestamp" }),
@@ -45,6 +46,7 @@ export const feedback = sqliteTable("feedback", {
   status: text("status", {
     enum: ["pending", "generating", "generated", "edited", "failed"],
   }).notNull(),
+  // Legacy default: rows are inserted with the run's model (app/api/runs/route.ts).
   model: text("model").notNull().default("claude-sonnet-4-6"),
   errorMessage: text("error_message"),
   generatedAt: integer("generated_at", { mode: "timestamp" }),

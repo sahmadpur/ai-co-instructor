@@ -141,6 +141,7 @@ async function processRow({
       .update(schema.feedback)
       .set({
         status: "failed",
+        model: run.model,
         errorMessage: err instanceof Error ? err.message : String(err),
       })
       .where(eq(schema.feedback.id, row.id));

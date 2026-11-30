@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { DEFAULT_MODEL } from "@/lib/anthropic/cost";
+import { useModels } from "@/lib/use-models";
 import { ModelSelect } from "@/components/model-select";
 
 export function GenerateForm({
@@ -25,7 +25,11 @@ export function GenerateForm({
   submissionsReady: number;
 }) {
   const [feedbackFocus, setFeedbackFocus] = useState("");
-  const [model, setModel] = useState<string>(DEFAULT_MODEL);
+  // Follow the live catalogue's default (static DEFAULT_MODEL until it loads)
+  // unless the teacher has picked a model themselves.
+  const { catalogue } = useModels();
+  const [chosenModel, setChosenModel] = useState<string | null>(null);
+  const model = chosenModel ?? catalogue.defaultModel;
   const [submitting, setSubmitting] = useState(false);
   const router = useRouter();
 
@@ -95,7 +99,7 @@ export function GenerateForm({
         <ModelSelect
           id="model"
           value={model}
-          onChange={setModel}
+          onChange={setChosenModel}
           disabled={submitting}
         />
       </div>

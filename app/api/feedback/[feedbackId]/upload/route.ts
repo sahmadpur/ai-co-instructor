@@ -87,10 +87,16 @@ export async function POST(
   }
 
   const rawModel = form.get("model");
-  const model =
-    typeof rawModel === "string" && (await isAllowedModel(rawModel))
-      ? rawModel
-      : row.model;
+  if (rawModel !== null && typeof rawModel !== "string") {
+    return NextResponse.json({ error: "invalid model" }, { status: 400 });
+  }
+  if (rawModel && !(await isAllowedModel(rawModel))) {
+    return NextResponse.json(
+      { error: `unknown model: ${rawModel}` },
+      { status: 400 },
+    );
+  }
+  const model = rawModel || row.model;
 
   const rawInstructions = form.get("additionalInstructions");
   const additional =
