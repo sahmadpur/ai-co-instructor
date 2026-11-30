@@ -43,7 +43,8 @@ The app supports both Anthropic and OpenAI models, selected per run/row.
   system prompt, then dispatches to `runAnthropic` or `runOpenAI` based on `getProvider(model)`.
 - `lib/anthropic/generate.ts` and `lib/openai/generate.ts` each translate `NormalizedBlock[]` into that
   SDK's content format. OpenAI uses the Responses API; reasoning models (`o*`, `gpt-5*`, `gpt-6*`) get a larger
-  `max_output_tokens` and `reasoning.effort: low`.
+  `max_output_tokens` and `reasoning.effort: medium`. Both runners fail the row on a cut-off
+  (`max_tokens` / `incomplete`) or empty response instead of storing it.
 - **`lib/anthropic/cost.ts` is the pricing table** despite its path — `PRICING_PER_MTOK` (both
   providers), `DEFAULT_MODEL`, `getProvider()`, `costUsd()`. Reprice or label models here.
 - **`lib/models.ts` builds the live catalogue**: it calls each provider's `models.list()`, filters to
@@ -52,7 +53,8 @@ The app supports both Anthropic and OpenAI models, selected per run/row.
   `lib/use-models.ts` + `components/model-select.tsx` render every dropdown. API routes validate a
   submitted model with `isAllowedModel()` — never `z.enum` over a static list.
 - Anthropic runner uses the catalogue's `capabilities.effort` (fallback: id regex) to send
-  `output_config.effort: "low"` with a 4096 `max_tokens` ceiling on adaptive-thinking models.
+  `output_config.effort: "medium"` with an 8192 `max_tokens` ceiling on adaptive-thinking models
+  (2048 for models without effort support). `DEFAULT_MODEL` is `claude-opus-5-5`.
 
 ### Drive attachment handling (`lib/generate.ts` → `fetchDriveBlock`)
 Each attachment type is converted: Google Doc → exported PDF (document block); PDF → document block;

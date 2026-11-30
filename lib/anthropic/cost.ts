@@ -6,6 +6,8 @@
 // Verify prices at:
 //   https://claude.com/pricing
 //   https://developers.openai.com/api/docs/pricing
+// Anthropic rows last verified 2026-11-30. A model missing from this table is
+// still selectable (live catalogue) but is costed at UNKNOWN_PRICING below.
 export type Provider = "anthropic" | "openai";
 
 export interface ModelPricing {
@@ -16,15 +18,30 @@ export interface ModelPricing {
   label?: string;
   /** Curated: show in the dropdown even without a live catalogue. */
   featured?: boolean;
+  /**
+   * Second rate card applied to the whole request when the prompt exceeds
+   * `aboveInputTokens` tokens (e.g. Haiku 5.5 above 100K).
+   */
+  longPrompt?: { aboveInputTokens: number; input: number; output: number };
 }
 
 export const PRICING_PER_MTOK: Record<string, ModelPricing> = {
   // Anthropic — current generation
-  "claude-fable-5-1": { input: 10, output: 50, provider: "anthropic", label: "Fable 5.1", featured: true },
+  "claude-fable-5-2": { input: 8, output: 40, provider: "anthropic", label: "Fable 5.2", featured: true },
   "claude-opus-5-5": { input: 4, output: 20, provider: "anthropic", label: "Opus 5.5", featured: true },
-  "claude-sonnet-5": { input: 2, output: 10, provider: "anthropic", label: "Sonnet 5", featured: true },
-  "claude-haiku-4-5": { input: 1, output: 5, provider: "anthropic", label: "Haiku 4.5", featured: true },
+  "claude-sonnet-5-5": { input: 2, output: 10, provider: "anthropic", label: "Sonnet 5.5", featured: true },
+  // Haiku 5.5 has two rate cards: $0.10 / $0.50 for prompts up to 100K tokens,
+  // $0.50 / $2.50 for the whole request when the prompt is longer.
+  "claude-haiku-5-5": {
+    input: 0.1,
+    output: 0.5,
+    provider: "anthropic",
+    label: "Haiku 5.5",
+    featured: true,
+    longPrompt: { aboveInputTokens: 100_000, input: 0.5, output: 2.5 },
+  },
   // Anthropic — previous generation (still served)
+  "claude-fable-5-1": { input: 10, output: 50, provider: "anthropic", label: "Fable 5.1" },
   "claude-fable-5": { input: 10, output: 50, provider: "anthropic", label: "Fable 5" },
   "claude-opus-5": { input: 5, output: 25, provider: "anthropic", label: "Opus 5" },
   "claude-opus-4-8": { input: 5, output: 25, provider: "anthropic", label: "Opus 4.8" },
@@ -32,8 +49,10 @@ export const PRICING_PER_MTOK: Record<string, ModelPricing> = {
   "claude-opus-4-6": { input: 5, output: 25, provider: "anthropic", label: "Opus 4.6" },
   "claude-opus-4-5": { input: 5, output: 25, provider: "anthropic", label: "Opus 4.5" },
   "claude-opus-4-1": { input: 15, output: 75, provider: "anthropic", label: "Opus 4.1" },
+  "claude-sonnet-5": { input: 2, output: 10, provider: "anthropic", label: "Sonnet 5" },
   "claude-sonnet-4-6": { input: 3, output: 15, provider: "anthropic", label: "Sonnet 4.6" },
   "claude-sonnet-4-5": { input: 3, output: 15, provider: "anthropic", label: "Sonnet 4.5" },
+  "claude-haiku-4-5": { input: 1, output: 5, provider: "anthropic", label: "Haiku 4.5" },
 
   // OpenAI — GPT-6 line
   "gpt-6-astra": { input: 10, output: 50, provider: "openai", label: "GPT-6 Astra", featured: true },
@@ -67,7 +86,7 @@ export const PRICING_PER_MTOK: Record<string, ModelPricing> = {
 /** Every model with a known price. Used as the offline fallback catalogue. */
 export const AVAILABLE_MODELS: readonly string[] = Object.keys(PRICING_PER_MTOK);
 
-export const DEFAULT_MODEL = "claude-sonnet-5";
+export const DEFAULT_MODEL = "claude-opus-5-5";
 
 /** Model ids are plain strings — the live catalogue may include ids not in the table. */
 export type ModelId = string;
@@ -111,6 +130,10 @@ export function costUsd(
   outputTokens: number,
   model: string,
 ): number {
-  const p = getPricing(model) ?? UNKNOWN_PRICING;
-  return (inputTokens * p.input + outputTokens * p.output) / 1_000_000;
+  const pricing = getPricing(model);
+  const card =
+    pricing?.longPrompt && inputTokens > pricing.longPrompt.aboveInputTokens
+      ? pricing.longPrompt
+      : (pricing ?? UNKNOWN_PRICING);
+  return (inputTokens * card.input + outputTokens * card.output) / 1_000_000;
 }

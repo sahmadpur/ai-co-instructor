@@ -9,15 +9,18 @@ import type {
 
 type ContentBlock = Anthropic.Messages.ContentBlockParam;
 
-// Feedback is 150-250 words; 1024 output tokens is plenty for the text alone.
+// Feedback is 150-250 words of Azerbaijani, which tokenises heavily: observed
+// outputs reached ~940 tokens, so 2048 leaves real headroom for the text alone.
 // Models with adaptive thinking spend part of `max_tokens` on reasoning first,
-// so they get a larger ceiling plus `effort: "low"` to keep that spend small.
-const MAX_TOKENS_PLAIN = 1024;
-const MAX_TOKENS_THINKING = 4096;
+// so they get a larger ceiling; `effort` bounds how much of it goes to thinking.
+const MAX_TOKENS_PLAIN = 2048;
+const MAX_TOKENS_THINKING = 8192;
+const EFFORT = "medium";
 
 // Used only when the live catalogue has no capability data for the model
 // (e.g. the Models API call failed and the static list was served).
-const EFFORT_BY_ID = /^claude-(fable-|opus-5|opus-4-[6-9]|sonnet-5|sonnet-4-[6-9])/;
+const EFFORT_BY_ID =
+  /^claude-(fable-|opus-5|opus-4-[6-9]|sonnet-5|sonnet-4-[6-9]|haiku-5)/;
 
 export async function runAnthropic(args: RunnerArgs): Promise<GenerateResult> {
   const { blocks, systemPrompt, model } = args;
@@ -35,7 +38,7 @@ export async function runAnthropic(args: RunnerArgs): Promise<GenerateResult> {
     messages: [{ role: "user", content: userBlocks }],
   };
   if (supportsEffort) {
-    params.output_config = { effort: "low" };
+    params.output_config = { effort: EFFORT };
   }
 
   const response = await anthropic.messages.create(params);
@@ -43,6 +46,12 @@ export async function runAnthropic(args: RunnerArgs): Promise<GenerateResult> {
   if (response.stop_reason === "refusal") {
     const why = response.stop_details?.explanation ?? "safety refusal";
     throw new Error(`model declined to answer: ${why}`);
+  }
+  // Fail the row rather than store a paragraph cut off mid-sentence.
+  if (response.stop_reason === "max_tokens") {
+    throw new Error(
+      `model output was cut off at the ${params.max_tokens}-token limit`,
+    );
   }
 
   const feedback = response.content

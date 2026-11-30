@@ -11,8 +11,9 @@ Per-call estimates below assume a typical feedback generation:
 
 - **Input**: ~5,000 tokens (system prompt + task description + focus textarea +
   one student's submission, after attachment extraction)
-- **Output**: ~700 tokens (an Azerbaijani feedback paragraph; capped at 1024 in
-  `lib/anthropic/generate.ts` and 1024 / 8192 in `lib/openai/generate.ts`)
+- **Output**: ~700 tokens (an Azerbaijani feedback paragraph; capped at 2048 /
+  8192 (plain / thinking) in `lib/anthropic/generate.ts` and 2048 / 8192 in
+  `lib/openai/generate.ts`)
 - **Class size**: 30 students per assignment
 
 Adjust mentally if your assignment uses long PDFs (input scales) or short-answer
@@ -27,11 +28,10 @@ add it to `PRICING_PER_MTOK`.
 
 | Model | Provider | $/MTok in | $/MTok out | Quality tier | Speed | Reasoning | ~$/feedback | ~$/class of 30 |
 |---|---|---:|---:|---|---|---|---:|---:|
-| `claude-haiku-4-5` | Anthropic | 1.00 | 5.00 | Good | Fastest | No | $0.0085 | **$0.26** |
-| `claude-sonnet-5` ⭐ default | Anthropic | 2.00 | 10.00 | High | Fast | Adaptive (low) | $0.0170 | **$0.51** |
-| `claude-opus-5-5` | Anthropic | 4.00 | 20.00 | Highest | Slower | Adaptive (low) | $0.0340 | $1.02 |
-| `claude-opus-5` | Anthropic | 5.00 | 25.00 | Highest | Slower | Adaptive (low) | $0.0425 | $1.28 |
-| `claude-fable-5-1` | Anthropic | 10.00 | 50.00 | Frontier | Slowest | Always on | $0.0850 | $2.55 |
+| `claude-haiku-5-5` ³ | Anthropic | 0.10 | 0.50 | Good | Fastest | Adaptive (medium) | $0.0009 | **$0.03** |
+| `claude-sonnet-5-5` | Anthropic | 2.00 | 10.00 | High | Fast | Adaptive (medium) | $0.0170 | **$0.51** |
+| `claude-opus-5-5` ⭐ default | Anthropic | 4.00 | 20.00 | Highest | Slower | Adaptive (medium) | $0.0340 | $1.02 |
+| `claude-fable-5-2` | Anthropic | 8.00 | 40.00 | Frontier | Slowest | Always on | $0.0680 | $2.04 |
 | `gpt-6-luna` | OpenAI | 0.10 | 0.50 | Good | Fastest | Yes¹ | $0.0046² | **$0.14** |
 | `gpt-6-sol` | OpenAI | 2.00 | 10.00 | High | Fast | Yes¹ | $0.0919² | $2.76 |
 | `gpt-6-astra` | OpenAI | 10.00 | 50.00 | Frontier | Slow | Yes¹ | $0.4596² | $13.79 |
@@ -45,12 +45,19 @@ add it to `PRICING_PER_MTOK`.
 `lib/openai/generate.ts`; reasoning tokens bill as **output** even when hidden.
 Real spend is usually far lower — the cap is a ceiling, not a typical value.
 
-Anthropic adaptive-thinking models (Sonnet 5, Opus 5.x, 4.6+, Fable) are called
-with `output_config.effort: "low"` and a 4096-token ceiling; their per-feedback
-figure assumes ~700 output tokens like the non-reasoning rows.
+³ Haiku 5.5 has a second rate card ($0.50 / $2.50) applied to the whole request
+when the prompt exceeds 100K tokens; `costUsd()` picks the card from the logged
+input tokens. Large final-project PDFs can cross that line.
 
-Previous-generation SKUs (Opus 4.5–4.8, Sonnet 4.5/4.6, GPT-5.x, o3/o4-mini)
-stay priced in `lib/anthropic/cost.ts` so old rows keep correct cost logs.
+Anthropic adaptive-thinking models (Sonnet 5.x, Opus 5.x, 4.6+, Haiku 5.5,
+Fable) are called with `output_config.effort: "medium"` and an 8192-token
+ceiling; their per-feedback figure assumes ~700 visible output tokens like the
+non-reasoning rows, so thinking tokens come on top. Both runners fail a row
+whose output hit the ceiling instead of storing a truncated paragraph.
+
+Previous-generation SKUs (Fable 5/5.1, Opus 4.5–5, Sonnet 4.5–5, Haiku 4.5,
+GPT-5.x, o3/o4-mini) stay priced in `lib/anthropic/cost.ts` so old rows keep
+correct cost logs.
 
 ## How to minimize costs
 
@@ -84,8 +91,9 @@ stay priced in `lib/anthropic/cost.ts` so old rows keep correct cost logs.
   thinking tokens even on trivial tasks; you pay output rates for tokens the
   teacher never sees. Reserve them for grading complex math or code where
   chain-of-thought correctness actually matters.
-- **Opus / Fable as default.** 2–5× the cost of Sonnet for marginal gains on
-  Azerbaijani feedback prose. Keep them as an opt-in for difficult cases.
+- **Fable as default.** 2× the cost of Opus 5.5 and 4× Sonnet 5.5 for marginal
+  gains on Azerbaijani feedback prose. Opus 5.5 is the current default by
+  choice; Sonnet 5.5 is the same-quality-tier cost saver at half the price.
 
 ### Product additions worth considering
 
@@ -103,9 +111,9 @@ stay priced in `lib/anthropic/cost.ts` so old rows keep correct cost logs.
 
 ### Realistic monthly estimate
 
-One teacher grading 4 assignments/month × 30 students on the default Sonnet:
-**~$3 / month**. With prompt caching: **~$1 / month**. With Haiku for routine
-submissions on top of caching: **~$0.40 / month**. Cost is unlikely to be the
+One teacher grading 4 assignments/month × 30 students on the default Opus 5.5:
+**~$4 / month** (Sonnet 5.5: ~$2). With prompt caching: roughly a third less.
+With Haiku 5.5 for routine submissions on top of caching: **under $0.50 / month**. Cost is unlikely to be the
 main constraint at single-teacher scale — but the levers above scale linearly
 as more teachers are onboarded.
 

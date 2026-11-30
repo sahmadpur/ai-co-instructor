@@ -44,6 +44,7 @@ export async function POST(req: Request) {
     );
   }
   const { defaultModel } = await listModels();
+  const model = body.model ?? defaultModel;
   const token = session.accessToken;
   const email = session.user.email ?? "unknown";
   const name = session.user.name ?? "unknown";
@@ -76,7 +77,7 @@ export async function POST(req: Request) {
     taskDescription: body.taskDescription ?? null,
     feedbackFocus: body.feedbackFocus ?? null,
     status: "draft",
-    model: body.model ?? defaultModel,
+    model,
     createdAt: now,
   });
 
@@ -133,6 +134,9 @@ export async function POST(req: Request) {
       submissionPreview: classified.submissionPreview,
       aiFeedback: null,
       editedFeedback: null,
+      // Set the run's model up front so regenerate/upload dialogs (which
+      // preselect row.model) don't fall back to the legacy schema default.
+      model,
       status:
         classified.submissionType === "none"
           ? ("generated" as const)
