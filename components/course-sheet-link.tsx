@@ -17,10 +17,12 @@ export function CourseSheetLinkCard({
   const [url, setUrl] = useState("");
   const [editing, setEditing] = useState(initialLink == null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function save() {
     if (!url.trim()) return;
     setBusy(true);
+    setError(null);
     try {
       const res = await fetch(`/api/courses/${courseId}/sheet`, {
         method: "PUT",
@@ -39,7 +41,9 @@ export function CourseSheetLinkCard({
       setEditing(false);
       toast.success(`Linked "${data.link.title ?? "spreadsheet"}".`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not link sheet");
+      const message = err instanceof Error ? err.message : "Could not link sheet";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -152,6 +156,11 @@ export function CourseSheetLinkCard({
             ) : null}
           </div>
         </form>
+      ) : null}
+      {error ? (
+        <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+          {error}
+        </p>
       ) : null}
     </div>
   );
