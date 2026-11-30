@@ -6,13 +6,18 @@ import { Button } from "@/components/ui/button";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ callbackUrl?: string }>;
+  searchParams: Promise<{ callbackUrl?: string; consent?: string }>;
 }) {
   const session = await auth();
   if (session?.user && !session.error) redirect("/");
 
   const params = await searchParams;
   const callbackUrl = params.callbackUrl ?? "/";
+  // Google shows its consent page only when asked. Ask when the session has
+  // no usable refresh token (expired, revoked, or missing a newly added scope)
+  // or when the teacher lands here with ?consent=1. A plain sign-in otherwise
+  // reuses the refresh token kept in google_tokens (lib/auth.ts).
+  const forceConsent = Boolean(session?.error) || params.consent === "1";
 
   return (
     <main className="relative flex flex-1 items-stretch overflow-hidden">
@@ -121,7 +126,11 @@ export default async function LoginPage({
           <form
             action={async () => {
               "use server";
-              await signIn("google", { redirectTo: callbackUrl });
+              await signIn(
+                "google",
+                { redirectTo: callbackUrl },
+                forceConsent ? { prompt: "consent" } : undefined,
+              );
             }}
             className="space-y-4"
           >
@@ -142,7 +151,13 @@ export default async function LoginPage({
 
           {session?.error === "RefreshTokenError" ? (
             <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-              Your session expired — please sign in again.
+              Your session expired — please sign in again. Google will ask you
+              to allow access once more.
+            </div>
+          ) : session?.error === "ConsentRequired" ? (
+            <div className="rounded-md border border-marker/40 bg-marker/5 p-3 text-sm text-foreground/80">
+              The app needs your permission once more (a new Google access was
+              added). Sign in and click Allow.
             </div>
           ) : null}
         </div>
