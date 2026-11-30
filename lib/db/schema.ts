@@ -104,6 +104,17 @@ export const sheetSyncs = sqliteTable("sheet_syncs", {
   syncedAt: integer("synced_at", { mode: "timestamp" }).notNull(),
 });
 
+// Google refresh token per account (lowercased email), AES-GCM encrypted with
+// a key derived from AUTH_SECRET (lib/google/token-store.ts). Google only hands
+// out a refresh token on the consent screen, so it is kept here to avoid
+// forcing consent on every sign-in. `scope` is what Google granted with it.
+export const googleTokens = sqliteTable("google_tokens", {
+  email: text("email").primaryKey(),
+  refreshTokenEnc: text("refresh_token_enc").notNull(),
+  scope: text("scope").notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+});
+
 export type User = typeof users.$inferSelect;
 export type Run = typeof runs.$inferSelect;
 export type Feedback = typeof feedback.$inferSelect;

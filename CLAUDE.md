@@ -80,10 +80,16 @@ form. Small wording changes here have large effects — change it deliberately.
 
 ### Auth & data ownership
 - Auth.js v5 (`lib/auth.ts`), Google provider, **JWT session strategy**. Requests Classroom + Drive
-  readonly scopes plus the read/write `spreadsheets` scope (Classroom itself is never written to; a
-  session from before the scope was added gets a "sign out and back in" message from Sheets routes).
+  readonly scopes plus the read/write `spreadsheets` scope (Classroom itself is never written to).
   Manually refreshes the Google access token in the `jwt` callback and exposes it as
   `session.accessToken`. On refresh failure it sets `session.error = "RefreshTokenError"`.
+- **Consent is not forced on every sign-in.** Google issues a refresh token only on its consent page,
+  so `lib/google/token-store.ts` keeps each account's refresh token (AES-GCM, key from `AUTH_SECRET`)
+  in `google_tokens` keyed by email. On sign-in without a fresh refresh token the stored one is used if
+  its granted scope covers `SCOPES`; otherwise `session.error = "ConsentRequired"`. `/login` passes
+  `prompt: "consent"` to `signIn` whenever `session.error` is set (or `?consent=1`). An `invalid_grant`
+  on refresh deletes the stored row. The `jwt` callback runs in `proxy.ts` on every request, so it
+  touches the DB only on sign-in and on refresh failure.
 - **`proxy.ts` is the route middleware** (Next.js 16 renames `middleware` → `proxy`). It gates every
   non-public path behind a login redirect.
 - **Ownership is resolved by email, not just user id.** JWT `sub` can drift across sign-ins, so a Google
