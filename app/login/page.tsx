@@ -98,7 +98,8 @@ export default async function LoginPage({
             <p className="text-sm leading-relaxed text-foreground/70">
               Sign in with your Google&nbsp;Workspace account. We&rsquo;ll fetch
               groups and submissions read-only — no writes back to Classroom,
-              no scores, no rubrics.
+              no scores, no rubrics. Comments can be pushed to a grading
+              sheet you link.
             </p>
           </header>
 

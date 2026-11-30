@@ -11,6 +11,7 @@ import {
 import type { FeedbackRowData } from "@/components/feedback-row";
 import { RUN_STATUS_LABEL, type RunStatus } from "@/lib/status-labels";
 import { latestUsageByFeedback } from "@/lib/db/usage";
+import { findLastSync, toSyncStatus } from "@/lib/sheets-link";
 
 export const dynamic = "force-dynamic";
 
@@ -40,11 +41,18 @@ export default async function RunPage({
     .where(eq(schema.apiLogs.runId, runId));
   const totalCostUsd = Number(costRow[0]?.total ?? 0);
 
+  // Lives in its own table so a DB that has not been migrated yet only loses
+  // the sync status line, not the run page.
+  const lastSync = await findLastSync(runId)
+    .then((s) => (s ? toSyncStatus(s) : null))
+    .catch(() => null);
+
   const initialRun: RunPayload = {
     id: run.id,
     status: run.status,
     createdAt: run.createdAt.toISOString(),
     confirmedAt: run.confirmedAt ? run.confirmedAt.toISOString() : null,
+    courseId: run.courseId,
     courseName: run.courseName,
     assignmentTitle: run.assignmentTitle,
   };
@@ -131,6 +139,7 @@ export default async function RunPage({
         initialRun={initialRun}
         initialFeedback={initialFeedback}
         initialTotalCostUsd={totalCostUsd}
+        initialSheetSync={lastSync}
       />
     </div>
   );

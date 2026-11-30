@@ -63,7 +63,51 @@ export const apiLogs = sqliteTable("api_logs", {
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
 });
 
+// One Google Sheets file per Classroom course ("group"). No FK to users: a
+// teacher may link a sheet before any run (and thus any users row) exists.
+// Ownership is still resolved via getOwnerUserIds + inArray(userId, …).
+export const courseSheets = sqliteTable("course_sheets", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  courseId: text("course_id").notNull(),
+  spreadsheetId: text("spreadsheet_id").notNull(),
+  spreadsheetTitle: text("spreadsheet_title"),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+});
+
+// Which tab (sheet) of the course's spreadsheet holds a given assignment.
+// Remembered by numeric sheetId (titles can be renamed); title is a label.
+export const assignmentSheetTabs = sqliteTable("assignment_sheet_tabs", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  courseId: text("course_id").notNull(),
+  assignmentId: text("assignment_id").notNull(),
+  sheetId: integer("sheet_id").notNull(),
+  sheetTitle: text("sheet_title").notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+});
+
+// Last Sheets sync per run (one row per run, replaced on every sync).
+export const sheetSyncs = sqliteTable("sheet_syncs", {
+  id: text("id").primaryKey(),
+  runId: text("run_id")
+    .notNull()
+    .references(() => runs.id, { onDelete: "cascade" }),
+  spreadsheetId: text("spreadsheet_id").notNull(),
+  sheetId: integer("sheet_id").notNull(),
+  sheetTitle: text("sheet_title").notNull(),
+  written: integer("written").notNull(),
+  // JSON arrays — see lib/sheets-sync.ts SyncResult
+  unmatched: text("unmatched").notNull(),
+  skipped: text("skipped").notNull(),
+  syncedAt: integer("synced_at", { mode: "timestamp" }).notNull(),
+});
+
 export type User = typeof users.$inferSelect;
 export type Run = typeof runs.$inferSelect;
 export type Feedback = typeof feedback.$inferSelect;
 export type ApiLog = typeof apiLogs.$inferSelect;
+export type CourseSheet = typeof courseSheets.$inferSelect;
+export type AssignmentSheetTab = typeof assignmentSheetTabs.$inferSelect;
+export type SheetSync = typeof sheetSyncs.$inferSelect;
