@@ -68,7 +68,10 @@ The app supports both Anthropic and OpenAI models, selected per run/row.
 ### Drive attachment handling (`lib/generate.ts` → `fetchDriveBlock`)
 Each attachment type is converted: Google Doc → exported PDF (document block); PDF → document block;
 Google Sheet / xlsx → per-sheet CSV text (SheetJS); docx → text (mammoth); HTML → text (cheerio);
-`.sql`/`.r`/`.rmd`/plain → text; images → image block. Cap is 32MB (`MAX_FILE_BYTES`); text is truncated
+`.sql`/`.r`/`.rmd`/plain → text; images → image block. A Google Form the student built (Drive file,
+Classroom `form` attachment, or form link) → its questions as text via `lib/google/forms.ts` (Forms API,
+which must be enabled in the Google Cloud project; falls back to the public form page). An unreadable
+form fails the row if there is nothing else to grade. Cap is 32MB (`MAX_FILE_BYTES`); text is truncated
 at 60k chars. Unsupported types produce a "skipped" note instead of failing the row.
 
 ### The feedback prompt

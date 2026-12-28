@@ -97,6 +97,7 @@ async function processRow({
           submissionType: "none" as const,
           submissionPreview: "(missing)",
           driveFileIds: [],
+          forms: [],
           notes: [],
           shortAnswerText: undefined,
         };
@@ -106,6 +107,7 @@ async function processRow({
       feedbackFocus: run.feedbackFocus ?? undefined,
       shortAnswerText: classified.shortAnswerText,
       driveFileIds: classified.driveFileIds,
+      forms: classified.forms,
       notes: classified.notes,
       googleAccessToken: token,
       model: run.model,

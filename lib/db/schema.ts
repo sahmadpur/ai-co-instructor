@@ -38,7 +38,7 @@ export const feedback = sqliteTable("feedback", {
   studentEmail: text("student_email"),
   submissionId: text("submission_id"),
   submissionType: text("submission_type", {
-    enum: ["text", "gdoc", "pdf", "image", "mixed", "none"],
+    enum: ["text", "gdoc", "pdf", "image", "form", "mixed", "none"],
   }).notNull(),
   submissionPreview: text("submission_preview"),
   aiFeedback: text("ai_feedback"),
