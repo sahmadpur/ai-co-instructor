@@ -74,6 +74,7 @@ export async function POST(
           submissionType: row.submissionType,
           submissionPreview: row.submissionPreview ?? "(missing)",
           driveFileIds: [],
+          forms: [],
           notes: [],
           shortAnswerText: undefined,
         };
@@ -90,6 +91,7 @@ export async function POST(
       feedbackFocus: focusWithExtra || undefined,
       shortAnswerText: classified.shortAnswerText,
       driveFileIds: classified.driveFileIds,
+      forms: classified.forms,
       notes: classified.notes,
       googleAccessToken: token,
       model: parsed.data.model ?? row.model,
@@ -111,6 +113,11 @@ export async function POST(
         editedFeedback: shouldOverwriteAi ? null : result.feedback,
         status: shouldOverwriteAi ? "generated" : "edited",
         model: result.model,
+        // Rows created before a type was supported were stored as "none".
+        ...(row.submissionType === "none" && {
+          submissionType: classified.submissionType,
+          submissionPreview: classified.submissionPreview,
+        }),
         generatedAt: now,
         errorMessage: null,
       })

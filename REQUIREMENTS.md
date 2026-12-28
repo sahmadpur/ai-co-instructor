@@ -264,7 +264,7 @@ For each `studentSubmission`:
   - `driveFile` → use Drive API to fetch
   - `link` → ignore for v1 (mark as link-only, skip AI)
   - `youTubeVideo` → ignore for v1
-  - `form` → ignore for v1
+  - `form` (or a `link` to a Google Form) → read the form's questions as the student's work
 - If `shortAnswerSubmission.answer` exists → use as text submission
 
 ---

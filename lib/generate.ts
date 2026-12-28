@@ -12,6 +12,13 @@ import {
   inferImageMediaType,
   MAX_FILE_BYTES,
 } from "@/lib/google/drive";
+import {
+  FormReadError,
+  GOOGLE_FORM_MIME,
+  readFormById,
+  readFormByUrl,
+  type FormRef,
+} from "@/lib/google/forms";
 
 const XLSX_MIME =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -39,6 +46,7 @@ export interface GenerateInput {
   feedbackFocus?: string;
   shortAnswerText?: string;
   driveFileIds: string[];
+  forms?: FormRef[];
   notes: string[];
   googleAccessToken: string;
   model?: string;
@@ -71,9 +79,34 @@ export async function generateForSubmission(
     });
   }
 
+  // A form that can't be read must not be graded as if it were empty: fail the
+  // row when there is nothing else to grade, otherwise mention it in a note.
+  const formErrors: FormReadError[] = [];
+  const addBlock = async (load: () => Promise<NormalizedBlock | null>) => {
+    try {
+      const block = await load();
+      if (block) blocks.push(block);
+    } catch (err) {
+      if (!(err instanceof FormReadError)) throw err;
+      formErrors.push(err);
+    }
+  };
+
   for (const fileId of input.driveFileIds) {
-    const block = await fetchDriveBlock(input.googleAccessToken, fileId);
-    if (block) blocks.push(block);
+    await addBlock(() => fetchDriveBlock(input.googleAccessToken, fileId));
+  }
+
+  for (const form of input.forms ?? []) {
+    await addBlock(async () =>
+      formTextBlock(await readFormByUrl(input.googleAccessToken, form)),
+    );
+  }
+
+  if (formErrors.length > 0) {
+    if (blocks.length === 0) throw formErrors[0];
+    for (const err of formErrors) {
+      blocks.push({ kind: "text", text: `(${err.message})` });
+    }
   }
 
   if (input.notes.length > 0) {
@@ -156,6 +189,10 @@ async function fetchDriveBlock(
     };
   }
 
+  if (meta.mimeType === GOOGLE_FORM_MIME) {
+    return formTextBlock(await readFormById(token, fileId, meta.name));
+  }
+
   if (meta.mimeType === GOOGLE_DOC_MIME) {
     const buf = await exportDriveFile(token, fileId, "application/pdf");
     return pdfBlock(buf, meta.name);
@@ -222,6 +259,13 @@ async function fetchDriveBlock(
   return {
     kind: "text",
     text: `(Skipping "${meta.name}" — unsupported file type ${meta.mimeType}.)`,
+  };
+}
+
+function formTextBlock(text: string): NormalizedBlock {
+  return {
+    kind: "text",
+    text: `Student's submission (a Google Form the student designed; these are the form's questions, not answers to them):\n\n${truncate(text)}`,
   };
 }
 
